@@ -114,8 +114,17 @@ The short per-listen timeout matters. A review that lands between the check and 
 **Older gh (`gh event` → `unknown command`), GHES/GHE.com, or an account not on the Event Streams waitlist (`Event subscriptions are not enabled for this account`): poll.** 30 attempts of 30s:
 
 ```sh
-for _ in $(seq 1 30); do [ "$(reviewed)" != 0 ] && break; sleep 30; done
+SHA=$(git rev-parse HEAD)
+for _ in $(seq 1 30); do
+  n=$(gh pr view <n> --json reviews --jq \
+    "[.reviews[]|select(.author.login==\"<review-bot>\" and .commit.oid==\"$SHA\")]|length")
+  [ "$n" != 0 ] && break
+  sleep 30
+done
+[ "$n" = 0 ] && echo "no review on $SHA after 15 min"
 ```
+
+Each snippet here is self-contained: an agent may run each in its own shell, so don't lean on a function defined in another block.
 
 For CI, `gh pr checks <n> --watch` already blocks until every check settles. Don't build a loop on `check_suite` events for that: each suite fires its own event, so you'd re-implement `--watch`.
 
