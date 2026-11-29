@@ -99,14 +99,14 @@ Wait for it, in the background if a foreground wait is blocked. Give up after ab
 SHA=$(git rev-parse HEAD)
 reviewed() { gh pr view <n> --json reviews --jq \
   "[.reviews[]|select(.author.login==\"<review-bot>\" and .commit.oid==\"$SHA\")]|length"; }
-for _ in 1 2 3; do
+end=$(( $(date +%s) + 900 ))   # 15 min of wall clock, however many unrelated reviews fire
+while [ "$(date +%s)" -lt "$end" ]; do
   [ "$(reviewed)" != 0 ] && break
   gh event listen --resource https://github.com/<owner>/<repo>/pull/<n> \
-    --event com.github.pull_request.review.submitted.v1 --timeout 5m >/dev/null
+    --event com.github.pull_request.review.submitted.v1 --timeout 5m >/dev/null \
+    || [ $? = 8 ] || sleep 5   # 8 = timeout; any other failure: don't spin
 done
 [ "$(reviewed)" = 0 ] && echo "no review on $SHA after 15 min"
-gh pr view <n> --json reviews --jq '.reviews[-1].body'
-gh api repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
 ```
 
 The short per-listen timeout matters. A review that lands between the check and the attach is missed, and the timeout caps that miss at 5 min rather than the whole budget.
@@ -122,8 +122,13 @@ for _ in $(seq 1 30); do
   sleep 30
 done
 [ "$n" = 0 ] && echo "no review on $SHA after 15 min"
-gh pr view <n> --json reviews --jq '.reviews[-1].body'
-gh api repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
+```
+
+Either way, once the wait is over, read the review and its inline comments:
+
+```sh
+gh pr view <n> --json reviews --jq "[.reviews[]|select(.author.login==\"<review-bot>\" and .commit.oid==\"$(git rev-parse HEAD)\")]|last|.body"
+gh api --paginate repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
 ```
 
 Each snippet here is self-contained: an agent may run each in its own shell, so don't lean on a function defined in another block.
