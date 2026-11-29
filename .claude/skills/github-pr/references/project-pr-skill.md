@@ -1,6 +1,6 @@
 # Creating a project `pr` skill
 
-A project `pr` skill is an **opt-in override**: it carries the per-repo settings that differ from the global defaults. It is **not an entry point**: the agent always starts from `github-pr`, which reads this file. The `pr` skill is never invoked on its own. Without one, the global `github-pr` skill just works with defaults (no screenshots, no review bot, squash merge). Create one when the repo deviates — it has a UI worth screenshotting, a review bot, a custom merge policy, or its own build gate.
+A project `pr` skill is an **opt-in override**: it carries the per-repo settings that differ from the global defaults. It is **not an entry point**: the agent always starts from `github-pr`, which reads this file. The `pr` skill is never invoked on its own. Without one, the global `github-pr` skill just works with defaults (no screenshots, no review bot, squash merge). Create one when the repo deviates — it has a UI worth screenshotting, a review bot, or its own build gate.
 
 ## Where it lives
 
@@ -14,7 +14,7 @@ A project `pr` skill is an **opt-in override**: it carries the per-repo settings
 ---
 name: pr
 disable-model-invocation: true
-description: Per-repo PR settings for <project> (frontend, review bot, branch names, merge gate), read by the `github-pr` skill. Not the entry point - use `github-pr` to open, review or merge a PR.
+description: Per-repo PR settings for <project> (frontend, review bot, branch names, build gate), read by the `github-pr` skill. Not the entry point - use `github-pr` to open a PR or drive its review loop.
 ---
 ```
 
@@ -40,7 +40,7 @@ Defaults live in the global skill; list here what differs (a full table like fit
 | frontend | no | `yes` = the repo has a UI; screenshots become required for UI changes |
 | target viewport | 390x844 | screenshot size |
 | review bot | none | GitHub App login that reviews on push; drives the review loop (CI + human review otherwise) |
-| merge style | squash | what `gh pr merge` should do (rulesets usually force squash anyway) |
+| merge style | squash | how the PR gets merged by the bot or a human (rulesets usually force squash anyway); agents never merge |
 | screenshots heading | — | heading for shots in the PR body (fitcrew: `## Écrans`) |
 | build gate | the project's AGENTS.md | the build + self-check commands; the bar is a green build |
 

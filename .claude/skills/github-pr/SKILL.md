@@ -8,7 +8,7 @@ description: Open a pull request on GitHub and drive the review loop to green. T
 The generic, GitHub-scoped skill, and **the only entry point for PRs**. Three skills work together:
 
 - **`github-pr`** (this one): the procedure. Always start here, whatever the repo.
-- **`pr`**: the project's per-repo settings (frontend, review bot, branch names, merge gate…). It lives in the repo at `.claude/skills/pr/SKILL.md` (or `.agents/skills/pr/SKILL.md`) and is marked `disable-model-invocation: true`, so the agent never loads it on its own: this skill reads it.
+- **`pr`**: the project's per-repo settings (frontend, review bot, branch names, build gate…). It lives in the repo at `.claude/skills/pr/SKILL.md` (or `.agents/skills/pr/SKILL.md`) and is marked `disable-model-invocation: true`, so the agent never loads it on its own: this skill reads it.
 - **the review bot's skill** (e.g. `fouine`) when the project has one: how to talk to the bot.
 
 **First step, every time: read the project's `pr` skill as a file** (`.claude/skills/pr/SKILL.md`, else `.agents/skills/pr/SKILL.md`, from the repo root) — not through the Skill tool, which can resolve the name `pr` to an unrelated global skill. Its settings win wherever they differ from the defaults below. No such file? Use the defaults, and if the repo deviates from them, create one (see Settings).
@@ -99,14 +99,15 @@ Wait for it, in the background if a foreground wait is blocked. Give up after ab
 SHA=$(git rev-parse HEAD)
 reviewed() { gh pr view <n> --json reviews --jq \
   "[.reviews[]|select(.author.login==\"<review-bot>\" and .commit.oid==\"$SHA\")]|length"; }
-for _ in 1 2 3; do
-  [ "$(reviewed)" != 0 ] && break
+end=$(( $(date +%s) + 900 ))   # 15 min of wall clock, however many unrelated reviews fire
+while [ "$(date +%s)" -lt "$end" ]; do
+  [ "$(reviewed)" -gt 0 ] 2>/dev/null && break   # empty (gh failed) is not a review
   gh event listen --resource https://github.com/<owner>/<repo>/pull/<n> \
     --event com.github.pull_request.review.submitted.v1 --timeout 5m >/dev/null
+  rc=$?   # 0 = an event, 8 = timeout; anything else = event stream unusable
+  [ $rc = 0 ] || [ $rc = 8 ] || { echo "gh event listen failed ($rc): wait with the polling block below"; break; }
 done
-[ "$(reviewed)" = 0 ] && echo "no review on $SHA after 15 min"
-gh pr view <n> --json reviews --jq '.reviews[-1].body'
-gh api repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
+[ "$(reviewed)" -gt 0 ] 2>/dev/null || echo "no review on $SHA yet"
 ```
 
 The short per-listen timeout matters. A review that lands between the check and the attach is missed, and the timeout caps that miss at 5 min rather than the whole budget.
@@ -118,12 +119,17 @@ SHA=$(git rev-parse HEAD)
 for _ in $(seq 1 30); do
   n=$(gh pr view <n> --json reviews --jq \
     "[.reviews[]|select(.author.login==\"<review-bot>\" and .commit.oid==\"$SHA\")]|length")
-  [ "$n" != 0 ] && break
+  [ "$n" -gt 0 ] 2>/dev/null && break   # empty (gh failed) is not a review
   sleep 30
 done
-[ "$n" = 0 ] && echo "no review on $SHA after 15 min"
-gh pr view <n> --json reviews --jq '.reviews[-1].body'
-gh api repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
+[ "$n" -gt 0 ] 2>/dev/null || echo "no review on $SHA after 15 min"
+```
+
+Either way, once the wait is over, read the review and its inline comments:
+
+```sh
+gh pr view <n> --json reviews --jq "[.reviews[]|select(.author.login==\"<review-bot>\" and .commit.oid==\"$(git rev-parse HEAD)\")]|last|.body"
+gh api --paginate repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
 ```
 
 Each snippet here is self-contained: an agent may run each in its own shell, so don't lean on a function defined in another block.
@@ -200,4 +206,11 @@ This is also why the first body line matters (§3): the board reads the PR throu
 
 ## 6. Merge
 
-Squash only (the ruleset allows nothing else). `gh pr merge <n> --squash --delete-branch` once approved — ask the author first unless they already said to merge.
+**Agents never merge a PR, close it or reopen it.** No `gh pr merge`, whoever asks in the conversation, and a project `pr` skill can't turn this back on.
+
+Merging belongs to the review bot or to a human. When the review bot has an auto-merge (fouine does), it merges the PR itself once it is satisfied. When it doesn't merge, that's on purpose: the PR needs a human. So your job ends when the review loop is done (§4: findings fixed or answered, threads resolved, checks green). Then check where the PR stands and report:
+
+- `MERGED`: the bot merged it. Say so, nothing else to do.
+- still `OPEN`: it's waiting on a human. Tell the author, with the open points if there are any, and stop.
+
+When a human does merge, it's squash only (`merge style`).
