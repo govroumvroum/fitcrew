@@ -122,6 +122,8 @@ for _ in $(seq 1 30); do
   sleep 30
 done
 [ "$n" = 0 ] && echo "no review on $SHA after 15 min"
+gh pr view <n> --json reviews --jq '.reviews[-1].body'
+gh api repos/<owner>/<repo>/pulls/<n>/comments --jq '.[]|{id,path,line,body}'
 ```
 
 Each snippet here is self-contained: an agent may run each in its own shell, so don't lean on a function defined in another block.
