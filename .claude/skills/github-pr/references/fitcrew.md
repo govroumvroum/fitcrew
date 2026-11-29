@@ -5,7 +5,8 @@ The reference project copy — the file at `.claude/skills/pr/SKILL.md` in the f
 ````markdown
 ---
 name: pr
-description: Open a pull request on fitcrew with screenshots, then drive the fouine-review loop to green. Use when opening a PR, pushing a branch for review, asking "what does fouine say", answering review comments, or fixing findings from fouine's review.
+disable-model-invocation: true
+description: Per-repo PR settings for fitcrew (screenshots, fouine-review, merge gate), read by the `github-pr` skill. Not the entry point - use `github-pr` to open, review or merge a PR.
 ---
 
 # PR handling — fitcrew

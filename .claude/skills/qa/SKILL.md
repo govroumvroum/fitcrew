@@ -13,8 +13,9 @@ an impression.
 
 Browser mechanics — sign-in, `eval` traps, cleanup — live in
 [`reference.md`](reference.md). Read it before the first `agent-browser` command.
-PR mechanics for the shots (`pr-media`, `## Écrans`, `width="320"`) are in
-[`../pr/SKILL.md`](../pr/SKILL.md).
+PR mechanics for the shots (`pr-media`, `width="320"`) are in
+[`../github-pr/SKILL.md`](../github-pr/SKILL.md), which reads this repo's
+settings (`## Écrans` heading, viewport) from [`../pr/SKILL.md`](../pr/SKILL.md).
 
 ## 1. Drive it
 

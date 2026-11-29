@@ -47,7 +47,8 @@ A green build with no evidence is a step you have not finished.
 
 ## 4. Open the PR
 
-Run the `pr` skill and drive fouine to green: read each finding, fix or answer
+Open it with the `github-pr` skill (it reads this repo's settings from
+`../pr/SKILL.md`) and drive fouine to green: read each finding, fix or answer
 it, push, wait for the re-review.
 
 State every assumption in the PR body under `## Hypothèses`. An assumption they

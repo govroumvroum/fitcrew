@@ -195,9 +195,10 @@ yourself, `.agents/skills/drive/SKILL.md`.
 
 # Pull requests
 
-`main` is protected: PR required, squash-only, no force-push. Read
-`.agents/skills/pr/SKILL.md` before opening a PR — it covers the screenshots a
-UI PR must carry and the `fouine-review` loop you're expected to drive to green.
+`main` is protected: PR required, squash-only, no force-push. Open and drive
+PRs with the `github-pr` skill (`.agents/skills/github-pr/SKILL.md`), which reads
+this repo's settings from `.claude/skills/pr/SKILL.md` — the screenshots a UI PR
+must carry and the `fouine-review` loop you're expected to drive to green.
 
 # Exercising the app for real
 

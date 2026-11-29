@@ -1,6 +1,6 @@
 # Creating a project `pr` skill
 
-A project `pr` skill is an **opt-in override**: it carries the per-repo settings that differ from the global defaults. Without one, the global `github-pr` skill just works with defaults (no screenshots, no review bot, squash merge). Create one when the repo deviates — it has a UI worth screenshotting, a review bot, a custom merge policy, or its own build gate.
+A project `pr` skill is an **opt-in override**: it carries the per-repo settings that differ from the global defaults. It is **not an entry point**: the agent always starts from `github-pr`, which reads this file. The `pr` skill is never invoked on its own. Without one, the global `github-pr` skill just works with defaults (no screenshots, no review bot, squash merge). Create one when the repo deviates — it has a UI worth screenshotting, a review bot, a custom merge policy, or its own build gate.
 
 ## Where it lives
 
@@ -13,17 +13,22 @@ A project `pr` skill is an **opt-in override**: it carries the per-repo settings
 ```yaml
 ---
 name: pr
-description: <triggers so the agent fires it on its own — opening a PR, pushing a branch for review, answering review comments, asking what the review bot says>
+disable-model-invocation: true
+description: Per-repo PR settings for <project> (frontend, review bot, branch names, merge gate), read by the `github-pr` skill. Not the entry point - use `github-pr` to open, review or merge a PR.
 ---
 ```
 
-The description is what makes the agent reach for this skill instead of (or before) the global one. Model-invoked — no `disable-model-invocation`.
+`disable-model-invocation: true` keeps the skill out of the agent's list, so it never fires on its own and never competes with `github-pr` (it can still be run by hand as `/pr`). `github-pr` finds it by path, not by name. The description says what the file is, not when to fire it: no "Use when opening a PR…" triggers, which would pull the agent here instead of into the procedure.
+
+Never install a project's `pr` skill globally (`~/.claude/skills/pr`, `~/.agents/skills/pr`): it would apply its settings to every other repo.
 
 ## Body
 
 One pointer line to the shared procedure, then the settings table:
 
-> Read `~/.agents/skills/github-pr/SKILL.md` and run its procedure with these values:
+> Settings for the `github-pr` skill. Read `../github-pr/SKILL.md` (vendored next to this one) and run its procedure with these values:
+
+The relative path works for a vendored copy; a repo that doesn't vendor `github-pr` can point to `~/.agents/skills/github-pr/SKILL.md` instead.
 
 ## Settings
 
@@ -45,7 +50,8 @@ fitcrew's — the reference project copy — is its own file: [`fitcrew.md`](fit
 
 ## Checklist
 
-- Folder named `pr`, `name: pr` in frontmatter.
-- Description has the triggers — otherwise the agent never loads it.
-- Pointer line to the global skill present.
+- Folder named `pr`, `name: pr` in frontmatter, inside the repo (never global).
+- `disable-model-invocation: true` in frontmatter.
+- Description says it's settings read by `github-pr` — no "Use when…" triggers.
+- Pointer line to `github-pr` present.
 - At least the settings that deviate from defaults are listed.
