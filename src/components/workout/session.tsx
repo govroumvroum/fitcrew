@@ -103,6 +103,7 @@ export function Session({
   const router = useRouter();
   const finish = useMutation(api.workouts.finish);
   const cancel = useMutation(api.workouts.cancel);
+  const reopen = useMutation(api.workouts.reopen);
   const logSet = useMutation(api.workouts.logSet).withOptimisticUpdate((store, args) => {
     // Check-off must feel instant with a phone on gym wifi.
     const current = store.getQuery(api.workouts.today, { date });
@@ -189,13 +190,16 @@ export function Session({
   });
   // Work is on the clock: counting down or paused, and not yet validated.
   const workBusy = working !== null && work.endAt !== 0 && work.remaining > 0;
-  const [notes, setNotes] = useState("");
+  // null = not typed in yet, so the field shows what's on the row — a reopened
+  // séance keeps its notes, and `finish` overwrites them with the field's value.
+  const [draft, setNotes] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (data === undefined || programs === undefined) return <Skeleton className="h-64 w-full" />;
   if (data === null) return <Empty>Profil en cours de création…</Empty>;
 
   const { day, workout, sets } = data;
+  const notes = draft ?? workout?.notes ?? "";
   // Every program runs at once, so there is nothing to select: the ones not
   // archived are all startable, and each carries its own next day.
   const active = programs.filter((program) => program.status === "active");
@@ -312,6 +316,28 @@ export function Session({
             </div>
           </div>
         </section>
+
+        {/* Right under the slab, not with the CTAs at the bottom: a « Terminer »
+            tapped by mistake shouldn't be undone from below the whole history. */}
+        <Button
+          variant="ghost"
+          className="h-11 text-muted-foreground active:scale-[0.98]"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await reopen({ workoutId: workout._id });
+              // Land on the first exercise with work left, not where we finished.
+              setPick(null);
+            } catch {
+              toast.error("Séance pas reprise, réessaie.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Reprendre la séance
+        </Button>
 
         {data.prs.length > 0 ? (
           <section className="rounded-lg border bg-card/55 p-3.5">
@@ -983,6 +1009,8 @@ export function Session({
               await finish({ workoutId: workout._id, notes: notes.trim() || undefined });
               timer.stop();
               workTimer.stop();
+              // Saved: drop the draft, or it follows into the next séance.
+              setNotes(null);
             } catch {
               toast.error("Séance pas terminée, réessaie.");
             } finally {
