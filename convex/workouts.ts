@@ -419,3 +419,29 @@ export const finish = mutation({
     return await recordPrs(ctx, workout);
   },
 });
+
+/**
+ * Takes back a « Terminer la séance » tapped by mistake. The records `finish`
+ * wrote go too, baselines included: left in place, the next `finish` would
+ * compare the séance against its own stale bests and celebrate nothing.
+ */
+export const reopen = mutation({
+  args: { workoutId: v.id("workouts") },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx);
+    const workout = await ctx.db.get("workouts", args.workoutId);
+    if (!workout || workout.userId !== user._id) throw new Error("Séance introuvable");
+    if (workout.endedAt === undefined) return null;
+
+    // No index on workoutId; one user's records for one day is a small range.
+    const prs = await ctx.db
+      .query("prs")
+      .withIndex("by_user_and_date", (q) => q.eq("userId", user._id).eq("date", workout.date))
+      .collect();
+    for (const pr of prs) {
+      if (pr.workoutId === workout._id) await ctx.db.delete("prs", pr._id);
+    }
+    await ctx.db.patch("workouts", workout._id, { endedAt: undefined });
+    return null;
+  },
+});
